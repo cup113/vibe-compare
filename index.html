@@ -1,0 +1,656 @@
+<!doctype html>
+<html lang="zh-CN">
+    <head>
+        <meta charset="UTF-8" />
+        <meta
+            name="viewport"
+            content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+        />
+        <title>VibeCompare v5.4</title>
+        <script src="https://cdn.tailwindcss.com"></script>
+        <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+        <link
+            rel="stylesheet"
+            href="https://cdnjs.cloudflare.com/ajax/libs/github-markdown-css/5.5.1/github-markdown.min.css"
+        />
+        <style>
+            body {
+                background: #f1f5f9;
+                font-family:
+                    system-ui,
+                    -apple-system,
+                    sans-serif;
+            }
+            .markdown-body {
+                background: transparent !important;
+                font-size: 14px;
+                line-height: 1.6;
+            }
+            .thought-container {
+                background: #f8fafc;
+                border-left: 3px solid #cbd5e1;
+                padding: 10px 14px;
+                margin-bottom: 15px;
+                font-size: 12px;
+                color: #64748b;
+                font-style: italic;
+                border-radius: 0 8px 8px 0;
+            }
+            .ai-column {
+                transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            }
+            .glass-overlay {
+                background: rgba(15, 23, 42, 0.8);
+                backdrop-filter: blur(12px);
+            }
+            @keyframes subtle-pulse {
+                0%,
+                100% {
+                    opacity: 1;
+                }
+                50% {
+                    opacity: 0.6;
+                }
+            }
+            .loading-pulse {
+                animation: subtle-pulse 2s infinite;
+            }
+        </style>
+    </head>
+    <body class="h-screen flex flex-col overflow-hidden text-slate-900">
+        <!-- 1. Header & Controls -->
+        <header
+            class="h-14 bg-white border-b flex items-center justify-between px-6 shrink-0 z-30 shadow-sm"
+        >
+            <div class="flex items-center space-x-3">
+                <span class="text-2xl">🧪</span>
+                <div class="flex flex-col">
+                    <span class="font-black tracking-tighter leading-none"
+                        >VibeCompare
+                        <span class="text-blue-600">v5.4</span></span
+                    >
+                    <span
+                        class="text-[10px] text-slate-400 font-bold uppercase tracking-widest"
+                        >Refined Edition</span
+                    >
+                </div>
+            </div>
+            <div class="flex items-center space-x-2">
+                <button
+                    id="setup-btn"
+                    class="flex items-center space-x-2 px-3 py-1.5 hover:bg-slate-100 rounded-lg text-slate-600 transition font-medium text-sm"
+                >
+                    <span>⚙️</span> <span class="hidden md:inline">配置</span>
+                </button>
+                <button
+                    id="history-toggle"
+                    class="px-3 py-1.5 hover:bg-slate-100 rounded-lg text-slate-600 transition text-sm"
+                >
+                    📜 <span class="hidden md:inline">历史</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- 2. Compare Navigation (Contextual) -->
+        <nav
+            id="compare-nav"
+            class="hidden h-12 bg-slate-900 text-white flex items-center justify-between px-6 shrink-0 z-20 shadow-xl"
+        >
+            <div class="flex items-center space-x-4">
+                <div
+                    class="flex bg-slate-800 rounded-xl p-1 items-center space-x-1"
+                >
+                    <button
+                        onclick="move(-1, -1)"
+                        class="px-3 py-1 hover:bg-slate-700 rounded-lg transition text-[10px] font-black uppercase"
+                    >
+                        Prev All
+                    </button>
+                    <div
+                        id="page-info"
+                        class="px-4 text-[10px] font-mono text-blue-400 font-bold border-x border-slate-700"
+                    >
+                        1 / 1
+                    </div>
+                    <button
+                        onclick="move(1, 1)"
+                        class="px-3 py-1 hover:bg-slate-700 rounded-lg transition text-[10px] font-black uppercase"
+                    >
+                        Next All
+                    </button>
+                </div>
+            </div>
+            <div class="flex items-center space-x-4">
+                <button
+                    id="arbitrate-btn"
+                    class="bg-blue-600 hover:bg-blue-500 px-5 py-1.5 rounded-full text-[11px] font-black uppercase transition-all shadow-lg shadow-blue-500/20"
+                >
+                    Ask Judge
+                </button>
+                <button
+                    id="exit-btn"
+                    class="text-slate-400 hover:text-white transition text-xl px-2"
+                >
+                    &times;
+                </button>
+            </div>
+        </nav>
+
+        <!-- 3. Input Panel (Bento Style) -->
+        <div
+            id="input-section"
+            class="bg-white border-b p-5 shrink-0 transition-all"
+        >
+            <div
+                class="max-w-6xl mx-auto grid grid-cols-1 md:grid-cols-12 gap-4"
+            >
+                <div class="md:col-span-3 space-y-3">
+                    <select
+                        id="sys-prompt-repo"
+                        class="w-full border-slate-200 rounded-xl px-3 py-2 bg-slate-50 text-xs font-medium outline-none focus:ring-2 focus:ring-blue-500/20"
+                    ></select>
+                    <textarea
+                        id="sys-input"
+                        placeholder="System Role..."
+                        class="w-full h-24 p-3 border-slate-200 border rounded-xl resize-none focus:ring-2 focus:ring-blue-500/20 outline-none text-xs bg-slate-50/30 leading-relaxed"
+                    ></textarea>
+                </div>
+                <div class="md:col-span-9 space-y-3">
+                    <div class="flex space-x-2 h-24">
+                        <textarea
+                            id="user-input"
+                            placeholder="输入问题对比两个模型... (Ctrl+Enter)"
+                            class="flex-1 p-4 border-slate-200 border rounded-xl resize-none focus:ring-2 focus:ring-blue-500/20 outline-none text-sm leading-relaxed shadow-inner"
+                        ></textarea>
+                        <button
+                            id="send-btn"
+                            class="w-28 bg-slate-900 text-white rounded-xl font-black text-sm hover:bg-blue-600 transition-all shadow-xl shadow-slate-200 active:scale-95"
+                        >
+                            SEND
+                        </button>
+                    </div>
+                    <div
+                        class="flex justify-between items-center bg-slate-50 p-2 rounded-xl border border-slate-100"
+                    >
+                        <div
+                            class="flex space-x-8 text-[10px] font-black text-slate-400 uppercase tracking-widest px-2"
+                        >
+                            <span class="flex items-center"
+                                >Model A:
+                                <select
+                                    id="sel-left"
+                                    class="ml-2 border-none bg-transparent text-slate-900 outline-none cursor-pointer"
+                                ></select
+                            ></span>
+                            <span class="flex items-center"
+                                >Model B:
+                                <select
+                                    id="sel-right"
+                                    class="ml-2 border-none bg-transparent text-slate-900 outline-none cursor-pointer"
+                                ></select
+                            ></span>
+                        </div>
+                        <button
+                            id="compare-mode-btn"
+                            class="hidden bg-orange-500 text-white px-5 py-1.5 rounded-lg font-black text-[10px] uppercase hover:bg-orange-600 transition shadow-lg shadow-orange-500/20"
+                        >
+                            Deep Compare Mode
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. Main Arena -->
+        <main
+            class="flex-1 flex flex-col md:flex-row overflow-hidden bg-slate-200 gap-[1px]"
+        >
+            <!-- Col A -->
+            <div
+                id="col-left"
+                class="ai-column flex-1 flex flex-col bg-white relative"
+            >
+                <div
+                    class="px-5 py-2.5 bg-white border-b flex justify-between items-center"
+                >
+                    <span
+                        class="text-[10px] font-black text-slate-400 tracking-widest uppercase"
+                        >Arena A</span
+                    >
+                    <span
+                        id="stats-left"
+                        class="text-[10px] font-mono text-blue-600 font-bold"
+                    ></span>
+                </div>
+                <div class="flex-1 overflow-y-auto p-8" id="scroll-left">
+                    <div
+                        id="thought-left"
+                        class="thought-container hidden"
+                    ></div>
+                    <div id="content-left" class="markdown-body"></div>
+                </div>
+                <div
+                    class="absolute bottom-6 left-6 flex flex-col space-y-2 hidden nav-indie"
+                >
+                    <button
+                        onclick="move(-1, 0)"
+                        class="w-10 h-10 bg-slate-900 text-white rounded-xl shadow-2xl flex items-center justify-center font-bold hover:bg-blue-600 transition"
+                    >
+                        ▲
+                    </button>
+                    <button
+                        onclick="move(1, 0)"
+                        class="w-10 h-10 bg-slate-900 text-white rounded-xl shadow-2xl flex items-center justify-center font-bold hover:bg-blue-600 transition"
+                    >
+                        ▼
+                    </button>
+                </div>
+            </div>
+
+            <!-- Col B -->
+            <div
+                id="col-right"
+                class="ai-column flex-1 flex flex-col bg-white relative"
+            >
+                <div
+                    class="px-5 py-2.5 bg-white border-b flex justify-between items-center"
+                >
+                    <span
+                        class="text-[10px] font-black text-slate-400 tracking-widest uppercase"
+                        >Arena B</span
+                    >
+                    <span
+                        id="stats-right"
+                        class="text-[10px] font-mono text-blue-600 font-bold"
+                    ></span>
+                </div>
+                <div class="flex-1 overflow-y-auto p-8" id="scroll-right">
+                    <div
+                        id="thought-right"
+                        class="thought-container hidden"
+                    ></div>
+                    <div id="content-right" class="markdown-body"></div>
+                </div>
+                <div
+                    class="absolute bottom-6 right-6 flex flex-col space-y-2 hidden nav-indie"
+                >
+                    <button
+                        onclick="move(0, -1)"
+                        class="w-10 h-10 bg-slate-900 text-white rounded-xl shadow-2xl flex items-center justify-center font-bold hover:bg-blue-600 transition"
+                    >
+                        ▲
+                    </button>
+                    <button
+                        onclick="move(0, 1)"
+                        class="w-10 h-10 bg-slate-900 text-white rounded-xl shadow-2xl flex items-center justify-center font-bold hover:bg-blue-600 transition"
+                    >
+                        ▼
+                    </button>
+                </div>
+            </div>
+        </main>
+
+        <!-- 5. Modals & Panels -->
+        <div
+            id="history-panel"
+            class="fixed inset-y-0 right-0 w-80 bg-white shadow-2xl transform translate-x-full transition-transform z-40 flex flex-col"
+        >
+            <div
+                class="p-5 border-b flex justify-between items-center bg-slate-50"
+            >
+                <h2 class="font-black text-sm uppercase tracking-tighter">
+                    Comparision Logs
+                </h2>
+                <button
+                    id="close-history"
+                    class="p-2 hover:bg-slate-200 rounded-lg transition"
+                >
+                    &times;
+                </button>
+            </div>
+            <div
+                id="history-list"
+                class="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50/50"
+            ></div>
+        </div>
+
+        <div
+            id="modal-arbitrate"
+            class="fixed inset-0 glass-overlay flex items-center justify-center z-50 hidden p-4"
+        >
+            <div
+                class="bg-white w-full max-w-2xl h-[80vh] rounded-3xl flex flex-col overflow-hidden shadow-2xl border border-slate-700"
+            >
+                <div
+                    class="px-6 py-4 border-b flex justify-between items-center bg-slate-50"
+                >
+                    <div class="flex items-center space-x-3">
+                        <span class="text-xl">⚖️</span>
+                        <span
+                            class="font-black text-slate-900 uppercase tracking-tighter text-sm"
+                            >Orchestrator Arbitrator</span
+                        >
+                        <select
+                            id="sel-judge"
+                            class="text-[10px] border-none bg-slate-200 rounded-full px-4 py-1.5 outline-none font-black uppercase cursor-pointer"
+                        ></select>
+                    </div>
+                    <button
+                        id="close-modal"
+                        class="text-slate-400 hover:text-slate-900 transition text-2xl"
+                    >
+                        &times;
+                    </button>
+                </div>
+                <div
+                    id="arbitrate-chat"
+                    class="flex-1 overflow-y-auto p-10 space-y-6 bg-white"
+                ></div>
+                <div class="p-6 border-t bg-slate-50 flex space-x-3">
+                    <input
+                        id="arbitrate-input"
+                        class="flex-1 border-slate-200 border rounded-2xl px-5 py-3 bg-white focus:ring-2 focus:ring-blue-500 outline-none transition text-sm"
+                        placeholder="Ask judge to analyze the difference..."
+                    />
+                    <button
+                        id="arbitrate-send-btn"
+                        class="bg-slate-900 text-white px-8 py-3 rounded-2xl font-black text-xs uppercase hover:bg-blue-600 transition shadow-xl shadow-slate-200"
+                    >
+                        Submit
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <script type="module">
+            import { vibeAI } from "https://unpkg.com/vibe-ai-c@5.4.0";
+
+            const State = {
+                left: { text: "", thought: "", blocks: [], idx: 0 },
+                right: { text: "", thought: "", blocks: [], idx: 0 },
+                presets: JSON.parse(
+                    localStorage.getItem("vcom_presets") || "{}",
+                ),
+                history: JSON.parse(
+                    localStorage.getItem("vcom_history") || "[]",
+                ),
+            };
+
+            async function init() {
+                vibeAI.init({ setupBtnId: "setup-btn" });
+                vibeAI.bindSelect("sel-left");
+                vibeAI.bindSelect("sel-right");
+                vibeAI.bindSelect("sel-judge");
+
+                if (!document.getElementById("sys-input").value)
+                    document.getElementById("sys-input").value =
+                        "You are a highly capable AI assistant. Provide structured, accurate, and insightful responses.";
+
+                renderPresetList();
+                renderHistory();
+                bindEvents();
+            }
+
+            function bindEvents() {
+                const get = (id) => document.getElementById(id);
+                get("send-btn").onclick = handleSend;
+                get("compare-mode-btn").onclick = enterCompareMode;
+                get("exit-btn").onclick = exitCompareMode;
+                get("history-toggle").onclick = () =>
+                    get("history-panel").classList.remove("translate-x-full");
+                get("close-history").onclick = () =>
+                    get("history-panel").classList.add("translate-x-full");
+                get("arbitrate-btn").onclick = () =>
+                    get("modal-arbitrate").classList.remove("hidden");
+                get("close-modal").onclick = () =>
+                    get("modal-arbitrate").classList.add("hidden");
+                get("arbitrate-send-btn").onclick = handleArbitrate;
+                get("user-input").onkeydown = (e) => {
+                    if (e.ctrlKey && e.key === "Enter") handleSend();
+                };
+
+                get("sys-prompt-repo").onchange = (e) => {
+                    if (e.target.value)
+                        get("sys-input").value = State.presets[e.target.value];
+                };
+
+                window.move = (l, r) => {
+                    const nL = State.left.idx + l;
+                    const nR = State.right.idx + r;
+                    if (nL >= 0 && nL < State.left.blocks.length)
+                        State.left.idx = nL;
+                    if (nR >= 0 && nR < State.right.blocks.length)
+                        State.right.idx = nR;
+                    renderCurrentBlocks();
+                };
+            }
+
+            async function handleSend() {
+                const sys = document.getElementById("sys-input").value;
+                const user = document.getElementById("user-input").value.trim();
+                if (!user) return;
+
+                exitCompareMode();
+
+                const instL = vibeAI.getInstance("sel-left");
+                const instR = vibeAI.getInstance("sel-right");
+
+                ["left", "right"].forEach((side) => {
+                    State[side] = { text: "", thought: "", blocks: [], idx: 0 };
+                    document.getElementById(`content-${side}`).innerHTML =
+                        '<div class="loading-pulse text-slate-300 font-medium">Establishing connection...</div>';
+                    document.getElementById(`thought-${side}`).innerHTML = "";
+                    document
+                        .getElementById(`thought-${side}`)
+                        .classList.add("hidden");
+                });
+
+                const start = Date.now();
+
+                const runSide = async (side, inst) => {
+                    try {
+                        const stream = inst.streamChat({
+                            messages: [
+                                { role: "system", content: sys },
+                                { role: "user", content: user },
+                            ],
+                        });
+
+                        const tDiv = document.getElementById(`thought-${side}`);
+                        const cDiv = document.getElementById(`content-${side}`);
+
+                        for await (const chunk of stream) {
+                            if (chunk.type === "thought") {
+                                tDiv.classList.remove("hidden");
+                                State[side].thought += chunk.delta;
+                                tDiv.innerText = State[side].thought;
+                            }
+                            if (chunk.type === "content") {
+                                if (State[side].text === "")
+                                    cDiv.innerHTML = "";
+                                State[side].text += chunk.delta;
+                                cDiv.innerHTML = marked.parse(State[side].text);
+                            }
+                            document.getElementById(`stats-${side}`).innerText =
+                                ((Date.now() - start) / 1000).toFixed(1) + "s";
+                            document.getElementById(
+                                `scroll-${side}`,
+                            ).scrollTop = document.getElementById(
+                                `scroll-${side}`,
+                            ).scrollHeight;
+                        }
+                    } catch (err) {
+                        document.getElementById(`content-${side}`).innerHTML =
+                            `<div class="text-red-500 text-xs font-mono p-4 border border-red-100 bg-red-50 rounded-xl">${err.message}</div>`;
+                    }
+                };
+
+                await Promise.all([
+                    runSide("left", instL),
+                    runSide("right", instR),
+                ]);
+                document
+                    .getElementById("compare-mode-btn")
+                    .classList.remove("hidden");
+                addHistory(sys, user, State.left.text, State.right.text);
+            }
+
+            function enterCompareMode() {
+                State.left.blocks = splitBlocks(State.left.text);
+                State.right.blocks = splitBlocks(State.right.text);
+
+                document
+                    .getElementById("input-section")
+                    .classList.add("hidden");
+                document
+                    .getElementById("compare-nav")
+                    .classList.remove("hidden");
+                document
+                    .querySelectorAll(".nav-indie")
+                    .forEach((el) => el.classList.remove("hidden"));
+                renderCurrentBlocks();
+            }
+
+            function exitCompareMode() {
+                document
+                    .getElementById("input-section")
+                    .classList.remove("hidden");
+                document.getElementById("compare-nav").classList.add("hidden");
+                document
+                    .querySelectorAll(".nav-indie")
+                    .forEach((el) => el.classList.add("hidden"));
+                document.getElementById("content-left").innerHTML =
+                    marked.parse(State.left.text);
+                document.getElementById("content-right").innerHTML =
+                    marked.parse(State.right.text);
+            }
+
+            function renderCurrentBlocks() {
+                ["left", "right"].forEach((side) => {
+                    const s = State[side];
+                    const content = s.blocks[s.idx] || "---";
+                    document.getElementById(`content-${side}`).innerHTML =
+                        marked.parse(content);
+                    document.getElementById(`scroll-${side}`).scrollTop = 0;
+                });
+                document.getElementById("page-info").innerText =
+                    `${State.left.idx + 1}/${State.left.blocks.length} | ${State.right.idx + 1}/${State.right.blocks.length}`;
+            }
+
+            function splitBlocks(text) {
+                const lines = text.split("\n");
+                const blocks = [];
+                let cur = "";
+                for (let line of lines) {
+                    if (/^#{1,4}\s/.test(line.trim()) && cur !== "") {
+                        blocks.push(cur);
+                        cur = line;
+                    } else cur += (cur === "" ? "" : "\n") + line;
+                }
+                blocks.push(cur);
+                return blocks.filter((b) => b.trim());
+            }
+
+            async function handleArbitrate() {
+                const input = document.getElementById("arbitrate-input");
+                const chat = document.getElementById("arbitrate-chat");
+                const val = input.value.trim();
+                if (!val) return;
+
+                const context = `\n\n[Arena A Fragment]:\n${State.left.blocks[State.left.idx] || "Empty"}\n\n[Arena B Fragment]:\n${State.right.blocks[State.right.idx] || "Empty"}`;
+                chat.innerHTML += `<div class="bg-blue-600 text-white p-5 rounded-3xl rounded-tr-none ml-12 shadow-lg text-sm font-medium self-end">${val}</div>`;
+                input.value = "";
+
+                const aiWrap = document.createElement("div");
+                aiWrap.className =
+                    "bg-slate-50 p-6 rounded-3xl rounded-tl-none mr-12 border border-slate-100 markdown-body text-sm shadow-sm";
+                chat.appendChild(aiWrap);
+
+                try {
+                    const judgeInst = vibeAI.getInstance("sel-judge");
+                    const stream = judgeInst.streamChat({
+                        messages: [
+                            {
+                                role: "system",
+                                content:
+                                    "You are a master AI adjudicator. Analyze Arena A and Arena B based on the provided fragments. Focus on logic, tone, and factual accuracy." +
+                                    context,
+                            },
+                            { role: "user", content: val },
+                        ],
+                    });
+
+                    let full = "";
+                    for await (const chunk of stream) {
+                        if (chunk.type === "content") {
+                            full += chunk.delta;
+                            aiWrap.innerHTML = marked.parse(full);
+                            chat.scrollTop = chat.scrollHeight;
+                        }
+                    }
+                } catch (err) {
+                    aiWrap.innerHTML = `<span class="text-red-500">${err.message}</span>`;
+                }
+            }
+
+            function addHistory(sys, user, left, right) {
+                const item = {
+                    id: Date.now(),
+                    sys,
+                    user,
+                    left,
+                    right,
+                    time: new Date().toLocaleTimeString(),
+                };
+                State.history.unshift(item);
+                if (State.history.length > 30) State.history.pop();
+                localStorage.setItem(
+                    "vcom_history",
+                    JSON.stringify(State.history),
+                );
+                renderHistory();
+            }
+
+            function renderHistory() {
+                const list = document.getElementById("history-list");
+                list.innerHTML = State.history
+                    .map(
+                        (item) => `
+                <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm hover:border-blue-500 cursor-pointer transition active:scale-95 group" onclick="restoreHistory(${item.id})">
+                    <div class="font-bold truncate text-slate-800 text-xs mb-1 group-hover:text-blue-600 transition">${item.user}</div>
+                    <div class="text-[9px] text-slate-400 font-mono uppercase font-bold tracking-widest">${item.time}</div>
+                </div>
+            `,
+                    )
+                    .join("");
+            }
+
+            window.restoreHistory = (id) => {
+                const item = State.history.find((h) => h.id === id);
+                if (!item) return;
+                document.getElementById("sys-input").value = item.sys;
+                document.getElementById("user-input").value = item.user;
+                State.left.text = item.left;
+                State.right.text = item.right;
+                exitCompareMode();
+                document
+                    .getElementById("history-panel")
+                    .classList.add("translate-x-full");
+                document
+                    .getElementById("compare-mode-btn")
+                    .classList.remove("hidden");
+            };
+
+            function renderPresetList() {
+                const s = document.getElementById("sys-prompt-repo");
+                s.innerHTML =
+                    '<option value="">-- SYSTEM PRESETS --</option>' +
+                    Object.keys(State.presets)
+                        .map((k) => `<option value="${k}">${k}</option>`)
+                        .join("");
+            }
+
+            init();
+        </script>
+    </body>
+</html>
